@@ -1,0 +1,5 @@
+[theme]
+# Night mode by default; the day/night switch in ui.py flips this while the app runs.
+base = "dark"
+# Letterboxd's dark green replaces Streamlit's default red for hover, focus and click states.
+primaryColor = "#00ac1c"
