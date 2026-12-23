@@ -2,12 +2,15 @@ import html
 from urllib.parse import quote
 import streamlit as st
 import pandas as pd
-from watched import getMovieList, getProfile, DataError
+from watched import getMovieList, getProfile, getReviews, DataError
 from datavis import decades, ratingDistribution, moviesPerYear, moviesPerMonth
+import game
 
 st.set_page_config(layout="wide")
 if "selected_view" not in st.session_state:
     st.session_state.selected_view = None
+if "game" not in st.session_state:
+    st.session_state.game = None   # set while the review game is being played
 
 # Each visitor picks light or dark in Streamlit's own Settings menu (night by default,
 # from .streamlit/config.toml). The charts read that visitor's choice so their colors match.
@@ -19,7 +22,8 @@ LETTERBOXD_GREEN = "#00ac1c"  # keep in step with primaryColor in .streamlit/con
 
 def onUpload():
     """New upload: fold the file list away and open the first chart.
-    Cleared upload: reopen the box for the next one."""
+    Cleared upload: reopen the box for the next one. Either way, a game in progress ends."""
+    st.session_state.game = None
     if st.session_state.uploader:
         st.session_state.upload_box = False
         st.session_state.selected_view = "Decades Breakdown"
@@ -35,10 +39,12 @@ with st.expander("📁 Letterboxd data", key="upload_box", on_change="rerun"):
                                     type = ["csv"], accept_multiple_files="directory",
                                     max_upload_size=MAX_FILE_MB, key="uploader", on_change=onUpload)
     st.caption("Your files are read in memory to draw the charts and aren't saved. "
-               "They're sent to the server this app runs on.")
+               "They're sent to the server this app runs on, and the game looks up "
+               "film titles on The Movie Database (TMDB) for posters.")
 
 movieList = None
 profile = None
+reviews = []
 if fileUploaded:
     totalMB = sum(f.size for f in fileUploaded) / (1024 * 1024)
     if totalMB > MAX_TOTAL_MB:
@@ -48,6 +54,7 @@ if fileUploaded:
         try:
             movieList = getMovieList(fileUploaded)
             profile = getProfile(fileUploaded)
+            reviews = getReviews(fileUploaded)
         except DataError as e:
             st.error(str(e))
 
@@ -62,16 +69,21 @@ if movieList is not None:
     labels = list(visualizations.keys())
     BUTTON_WIDTH = 180  # px; every view button is the same size
 
-    # View buttons in a row on the left, Play on its own at the right
+    # View buttons in a row on the left, Letterboxd Wrapped (the game) on its own at the right
     viewCol, playCol = st.columns([4, 1], vertical_alignment="center")
     with viewCol:
         with st.container(horizontal=True):
             for i, label in enumerate(labels):
                 if st.button(label, width=BUTTON_WIDTH, key=f"view_{i}"):
                     st.session_state.selected_view = label
+                    game.stop()   # picking a chart leaves the game
     with playCol:
         with st.container(horizontal=True, horizontal_alignment="right"):
-            playClicked = st.button("Play", width=BUTTON_WIDTH, key="play", type="primary")
+            playable = game.canPlay(reviews, movieList)
+            st.button("Letterboxd Wrapped", width=200, key="play", type="primary",  # wider: longer label
+                      disabled=not playable, on_click=game.start, args=(reviews, movieList),
+                      help=None if playable else
+                      "Guess the film from your review. Needs reviews.csv with at least one review.")
 
     # Account: a round initial stands in for the picture, which the export doesn't include
     if profile is not None:
@@ -92,7 +104,7 @@ if movieList is not None:
             </div>""")
 
     # Green border on the chosen button (styled after the loop, so it reflects this click)
-    if st.session_state.selected_view in labels:
+    if st.session_state.game is None and st.session_state.selected_view in labels:
         chosen = labels.index(st.session_state.selected_view)
         st.html(f"""<style>
             .st-key-view_{chosen} button {{
@@ -102,7 +114,9 @@ if movieList is not None:
 
     st.divider()
 
-    if st.session_state.selected_view:
+    if st.session_state.game is not None:
+        game.show(reviews, movieList)
+    elif st.session_state.selected_view:
         st.subheader(st.session_state.selected_view)
         chart, caption = visualizations[st.session_state.selected_view](theme)
         if caption:

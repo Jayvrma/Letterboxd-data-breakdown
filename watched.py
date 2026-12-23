@@ -67,6 +67,34 @@ def getProfile(files):
     fullName = f"{row.get('Given Name') or ''} {row.get('Family Name') or ''}".strip()
     return Profile(username, fullName or username)
 
+@dataclass
+class Review:
+    name:str
+    year:int
+    text:str
+    rating:Optional[float] = None
+
+def getReviews(files):
+    """Reviews with text from the export's reviews.csv; empty if the file is missing or unreadable."""
+    if not isinstance(files, (list, tuple)):
+        files = [files]
+    reviewsFile = findExportFile(files, 'reviews.csv')
+    if reviewsFile is None:
+        return []
+    reviews = []
+    try:
+        for row in csv.DictReader(io.StringIO(reviewsFile.getvalue().decode('utf-8-sig'))):
+            text = (row.get('Review') or '').strip()
+            if not text or not row.get('Name') or not (row.get('Year') or '').isdigit():
+                continue
+            rating = row.get('Rating')
+            reviews.append(Review(row['Name'], int(row['Year']), text, float(rating) if rating else None))
+            if len(reviews) >= MAX_FILMS:
+                break
+    except (UnicodeDecodeError, csv.Error, ValueError):
+        return []
+    return reviews
+
 def getMovieList(files):
     """Build one film list from an uploaded Letterboxd export folder.
     Only watched.csv and ratings.csv are read: the folder also holds the watchlist,

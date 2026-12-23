@@ -4,3 +4,6 @@ __pycache__/
 
 # Letterboxd exports hold personal data; visitors upload their own
 *.csv
+
+# API keys; on Streamlit Cloud they go in the app's Secrets settings instead
+.streamlit/secrets.toml
