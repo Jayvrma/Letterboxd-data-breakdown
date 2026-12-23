@@ -12,6 +12,12 @@ COLORS = {
 GOLD = {'light': '#c08a00', 'dark': '#d4a017'}
 # Deep green for films per year, one per theme; both pass the contrast check.
 DEEP_GREEN = {'light': '#1a7f37', 'dark': '#239a45'}
+# Purple for films per month, one per theme; both pass the contrast check.
+PURPLE = {'light': '#7c3aed', 'dark': '#9d6bf2'}
+
+MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+               'August', 'September', 'October', 'November', 'December']
 
 DECADES = ['60s or before', '70s', '80s', '90s', '2000s', '2010s', '2020s']
 
@@ -95,3 +101,18 @@ def moviesPerYear(movieList, theme='light'):
     busiest = max(counts, key=counts.get)
     caption = f'Busiest year: {busiest}, with {counts[busiest]} films logged'
     return _columnChart(data, 'Year', 'Year logged', years, theme, barColors=DEEP_GREEN), caption
+
+
+def moviesPerMonth(movieList, theme='light'):
+    """Films logged in each month of the year, all years added together."""
+    counts = [0] * 12
+    for movie in movieList:
+        month = movie.date[5:7]
+        if movie.date[:4].isdigit() and month.isdigit() and 1 <= int(month) <= 12:
+            counts[int(month) - 1] += 1
+    if not any(counts):
+        return _emptyChart('No dates found.'), None
+    data = pd.DataFrame({'Month': MONTHS, 'Films': counts})
+    busiest = max(range(12), key=lambda i: counts[i])
+    caption = f'{sum(counts)} films · most were logged in {MONTH_NAMES[busiest]} ({counts[busiest]})'
+    return _columnChart(data, 'Month', 'Month logged', MONTHS, theme, barColors=PURPLE), caption

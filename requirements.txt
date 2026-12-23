@@ -1,4 +1,4 @@
 altair
 matplotlib
 pandas
-streamlit
+streamlit>=1.68

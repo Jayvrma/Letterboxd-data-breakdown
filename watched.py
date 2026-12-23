@@ -44,6 +44,29 @@ def findExportFile(files, name):
     matches = [f for f in files if _baseName(f) == name]
     return min(matches, key=_depth) if matches else None
 
+@dataclass
+class Profile:
+    username:str
+    displayName:str
+
+def getProfile(files):
+    """The account's username and name from the export's profile.csv, or None if it's missing.
+    (The export has no profile picture.)"""
+    if not isinstance(files, (list, tuple)):
+        files = [files]
+    profileFile = findExportFile(files, 'profile.csv')
+    if profileFile is None:
+        return None
+    try:
+        row = next(csv.DictReader(io.StringIO(profileFile.getvalue().decode('utf-8-sig'))), None)
+    except (UnicodeDecodeError, csv.Error):
+        return None
+    if not row or not row.get('Username'):
+        return None
+    username = row['Username'].strip()
+    fullName = f"{row.get('Given Name') or ''} {row.get('Family Name') or ''}".strip()
+    return Profile(username, fullName or username)
+
 def getMovieList(files):
     """Build one film list from an uploaded Letterboxd export folder.
     Only watched.csv and ratings.csv are read: the folder also holds the watchlist,

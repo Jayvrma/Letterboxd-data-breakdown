@@ -1,0 +1,6 @@
+# Python's compiled files
+__pycache__/
+*.pyc
+
+# Letterboxd exports hold personal data; visitors upload their own
+*.csv
