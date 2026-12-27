@@ -34,7 +34,24 @@ def onUpload():
 if "upload_box" not in st.session_state:
     st.session_state.upload_box = True   # open until something is uploaded
 
-with st.expander("📁 Letterboxd data", key="upload_box", on_change="rerun"):
+# Round "?" laid over the right end of the upload box's header; its tooltip explains how to
+# get the export. Streamlit can't put a button in an expander header, so CSS positions it.
+st.html("""<style>
+    .st-key-data_box { position: relative; }
+    .st-key-download_help { position: absolute; top: 7px; right: 12px; width: auto; z-index: 1; }
+    .st-key-download_help button {
+        width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%;
+    }
+</style>""")
+dataBox = st.container(key="data_box")
+with dataBox:
+    st.button("?", key="download_help",
+              help="**Download data:** Sign in to Letterboxd → Settings → Data → Export your data → "
+                   "Unzip the file → Upload the folder")
+
+with dataBox, st.expander("📁 Letterboxd data", key="upload_box", on_change="rerun"):
+    st.link_button("Open Letterboxd data settings", "https://letterboxd.com/settings/data/",
+                   icon=":material/open_in_new:")
     fileUploaded = st.file_uploader("Upload your Letterboxd export folder (unzip the export first)",
                                     type = ["csv"], accept_multiple_files="directory",
                                     max_upload_size=MAX_FILE_MB, key="uploader", on_change=onUpload)
